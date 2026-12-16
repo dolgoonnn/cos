@@ -1,0 +1,9 @@
+#!/bin/sh
+# Resolve symlinks so the tool works when linked into a PATH directory.
+SELF="$0"
+while [ -L "$SELF" ]; do
+  TARGET="$(readlink "$SELF")"
+  case "$TARGET" in /*) SELF="$TARGET" ;; *) SELF="$(dirname "$SELF")/$TARGET" ;; esac
+done
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+exec node --disable-warning=ExperimentalWarning "$ROOT/src/cli.ts" "$@"
