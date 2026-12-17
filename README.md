@@ -111,6 +111,26 @@ on the side.
 | `/block` | Open a block for one org and coordinate workers |
 | `/close` | End-of-day sweep and leftovers |
 
+## Running intake on a schedule
+
+`bin/cos-intake-run` runs the `/intake` skill in a headless Claude session and
+prints one summary line per source. It allows only the `cos` command and the
+read tools of the Slack and ClickUp connectors, and refuses everything else.
+Schedule it with launchd or cron; it only runs while the machine is on.
+
+```xml
+<!-- ~/Library/LaunchAgents/com.cos.intake.plist -->
+<key>ProgramArguments</key>
+<array><string>/bin/sh</string><string>/Users/you/.local/bin/cos-intake-run</string></array>
+<key>EnvironmentVariables</key>
+<dict><key>COS_RUN_PATH</key><string>/path/to/node/bin</string></dict>
+<key>StartCalendarInterval</key>
+<array><dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>30</integer></dict></array>
+```
+
+If your connectors expose their tools under other names, list them in
+`COS_RUN_TOOLS`. The log goes wherever the scheduler sends standard output.
+
 ## Where data lives
 
 - **Items and settings:** the board folder. Items hold a one-line ask and a link
