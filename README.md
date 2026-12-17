@@ -89,7 +89,7 @@ cos move <id> <status> [--waiting-on <person>] [--follow-up <date>] [--pr <url>]
 cos chase | chase add "<person>: <what>" --org <org> | chase mark <person>
 cos duties | age | gm
 cos block open <org> | close | status
-cos intake github | discord
+cos intake github | discord | slack
 cos scan git
 cos health
 ```
@@ -117,6 +117,35 @@ on the side.
   to the source, never the chat text.
 - **Cursors and the open block:** `~/.local/state/cos/`, outside the board.
 - **The Discord bot token:** the macOS keychain, service `cos-discord-bot`.
+- **The Slack user token:** the macOS keychain, service `cos-slack-user`.
+
+## Connecting Slack and Discord
+
+**Slack** reads as you, through search, so it sees your DMs and mentions without
+joining channels. Create an app at api.slack.com/apps, add the single user token
+scope `search:read`, install it to the workspace, then store the user token
+(`xoxp-…`) from your clipboard:
+
+```bash
+security add-generic-password -U -s cos-slack-user -a cos -w "$(pbpaste)"
+```
+
+**Discord** reads through a bot. Create an application in the Developer Portal,
+turn on the Message Content intent, invite the bot with View Channels and Read
+Message History, store its token the same way under `cos-discord-bot`, and list
+the server and channels in `config.yaml`:
+
+```yaml
+me:
+  discord_id: "your user id"
+discord:
+  guild_id: "server id"
+  channels:
+    - { id: "channel id", name: "general" }
+```
+
+Neither token can post: the Slack scope is read-only and the bot has no send
+permission.
 
 ## Tests
 

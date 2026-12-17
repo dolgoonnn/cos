@@ -8,6 +8,7 @@ import { chaseList, markChased, markPersonChased, type PersonRow } from './chase
 import { parseConfig, readYaml, resolvePaths, expandHome, type Config, type Paths } from './config.ts';
 import { isISODate, localToday, type ISODate } from './dates.ts';
 import { fetchMessages, parseCursor, readToken } from './discord.ts';
+import { fetchSlack, readSlackToken, slackClient } from './slack.ts';
 import { scanGit, summarizeScan } from './gitscan.ts';
 import { fetchCandidates } from './github.ts';
 import {
@@ -101,7 +102,7 @@ const HELP = `cos — chief-of-staff board
   cos cursor ok <source> [<cursor>] [--count <n>] | fail <source> "<reason>" | get <source>
   cos health
   cos gm [--json]
-  cos intake github [--dry-run] | discord
+  cos intake github [--dry-run] | discord | slack
   cos scan git [--json]
 
 Statuses: ${STATUSES.join(', ')}
@@ -552,7 +553,7 @@ function cmdGm(flags: Flags): void {
 
 async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
   const board = loadBoard(flags);
-  const source = need(args[0], 'github | discord');
+  const source = need(args[0], 'github | discord | slack');
   const now = new Date().toISOString();
   const cursors = loadCursors(board.paths.cursors);
 
@@ -591,6 +592,18 @@ async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Discord read failed';
       saveCursors(board.paths.cursors, recordFailure(cursors, 'discord', now, reason));
+      throw new CosError('intake-failed', reason);
+    }
+    return;
+  }
+  if (source === 'slack') {
+    try {
+      const result = await fetchSlack(slackClient(readSlackToken()), cursors['slack']?.cursor ?? null, Math.floor(Date.now() / 1000));
+      // Messages go to stdout only. The caller commits the cursor with `cos cursor ok slack '<next_cursor>'`.
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Slack read failed';
+      saveCursors(board.paths.cursors, recordFailure(cursors, 'slack', now, reason));
       throw new CosError('intake-failed', reason);
     }
     return;

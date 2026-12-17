@@ -29,23 +29,16 @@ Then `cos cursor ok clickup --count <new items>`.
 
 ## 3. Slack (CMM)
 
-Use the Slack connector's `slack_search_public_and_private`. If no Slack tools are available, run `cos cursor fail slack "connector not signed in"` and move on. Read the cursor with `cos cursor get slack` (a Unix timestamp; if empty, use three days ago). The tool's description gives the user's own Slack user id.
+Run `cos intake slack`. It prints new messages from the user's DMs, mentions and own messages as JSON with a `next_cursor`. Each message has `from_me`, `mentions_me`, `is_reply`, `channel_kind` (`dm`, `group` or `channel`) and a `link`.
 
-Run these searches, each with `after: <cursor>`, `sort: "timestamp"`, `response_format: "concise"`, `include_context: false`, following the page cursor until results run out:
+- An ask to the user → `cos add "<ask>" --org cmm --source slack --ref <link> --requester "<name>"`
+- The user's own question, more than two days old, that nobody answered → `cos add "<what the user asked>" --org cmm --source slack --ref "<link>#chase" --waiting-on "<name>" --decision delegate`
 
-1. Direct messages: `channel_types: "im,mpim"`.
-2. Mentions: `keywords: ["<@USER_ID>"]`.
-3. The user's own threads: `filters: "from:<@USER_ID> is:thread"`, then `slack_read_thread` only for threads with replies newer than the cursor.
-4. The user's own questions: `filters: "from:<@USER_ID>"`, keeping messages that ask someone something and are more than two days old; check with `slack_read_thread` or the DM history that nobody answered.
+Several messages in one DM or thread about the same thing are one item: use the link of the first message as the ref. Skip anything the user already answered.
 
-Read a thread or its context only when one line is not enough to tell what is being asked.
+Then `cos cursor ok slack '<next_cursor>' --count <new items>`.
 
-- An ask → `cos add "<ask>" --org cmm --source slack --ref <permalink> --requester "<name>"`
-- The user's unanswered question → `cos add "<what the user asked>" --org cmm --source slack --ref "<permalink>#chase" --waiting-on "<name>" --decision delegate`
-
-Several messages in one DM or thread about the same thing are one item: use the permalink of the first message as the ref.
-
-Then `cos cursor ok slack "<Unix timestamp of the newest message read>" --count <new items>`.
+If the command fails with "No Slack user token", it has already recorded the failure. When the Slack connector's tools are available, read through it instead: `slack_search_public_and_private` with `after: <cos cursor get slack>`, once with `channel_types: "im,mpim"` and once with `keywords: ["<@USER_ID>"]`, then add items and commit the cursor the same way. Otherwise report the failure and move on.
 
 ## 4. Discord (Dreamon)
 

@@ -1,7 +1,7 @@
 /** Discord intake: reads channel messages through a bot. Message text is never written to disk. */
 
-import { execFileSync } from 'node:child_process';
 import type { Config, DiscordChannel } from './config.ts';
+import { readSecret } from './keychain.ts';
 import { CosError, isRecord } from './model.ts';
 
 export const KEYCHAIN_SERVICE = 'cos-discord-bot';
@@ -87,16 +87,11 @@ export function nextCursor(previous: DiscordCursor, seen: Record<string, readonl
 }
 
 export function readToken(): string {
-  try {
-    const token = execFileSync('security', ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-w'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    if (token !== '') return token;
-  } catch {
-    // fall through to the error below
+  const token = readSecret(KEYCHAIN_SERVICE);
+  if (token === null) {
+    throw new CosError('no-discord-token', `No Discord bot token in the keychain (service "${KEYCHAIN_SERVICE}")`);
   }
-  throw new CosError('no-discord-token', `No Discord bot token in the keychain (service "${KEYCHAIN_SERVICE}")`);
+  return token;
 }
 
 export interface DiscordFetch {
