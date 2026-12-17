@@ -1,0 +1,42 @@
+#!/bin/sh
+# Unattended intake: runs the /intake skill in a headless Claude session.
+# Meant for a scheduler (launchd, cron). Prints one summary; never prints message text.
+#
+# Environment:
+#   COS_RUN_PATH   extra PATH entries for node, gh, claude and cos (schedulers start with a bare PATH)
+#   COS_RUN_TOOLS  extra tools to allow, comma separated, when your connectors use other names
+
+set -u
+PATH="${COS_RUN_PATH:+$COS_RUN_PATH:}$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+export PATH
+
+SELF="$0"
+while [ -L "$SELF" ]; do
+  LINK="$(readlink "$SELF")"
+  case "$LINK" in /*) SELF="$LINK" ;; *) SELF="$(dirname "$SELF")/$LINK" ;; esac
+done
+ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
+SKILL="$ROOT/skills/intake/SKILL.md"
+
+STATE="${COS_STATE:-$HOME/.local/state/cos}"
+mkdir -p "$STATE"
+LOCK="$STATE/intake.lock"
+if ! mkdir "$LOCK" 2>/dev/null; then
+  echo "$(date '+%Y-%m-%d %H:%M') intake already running, skipped"
+  exit 0
+fi
+trap 'rmdir "$LOCK"' EXIT
+
+TOOLS="Bash(cos:*),Bash(cos *),Read"
+TOOLS="$TOOLS,mcp__plugin_design_slack__slack_search_public_and_private,mcp__plugin_design_slack__slack_read_thread"
+TOOLS="$TOOLS,mcp__plugin_productivity_clickup__clickup_filter_tasks,mcp__plugin_productivity_clickup__clickup_get_user,mcp__plugin_productivity_clickup__clickup_get_task"
+TOOLS="$TOOLS${COS_RUN_TOOLS:+,$COS_RUN_TOOLS}"
+
+echo "$(date '+%Y-%m-%d %H:%M') intake start"
+cd "$STATE" || exit 1
+# dontAsk: anything outside the allowed list is refused instead of prompting, whatever the user's default mode is.
+claude -p "Read $SKILL and follow it exactly, as the scheduled intake run. Nobody is watching: never ask a question, and if a source cannot be read, record the failure with 'cos cursor fail' and go on. Run each cos command on its own, with no pipes or redirects, and never write message text to a file. Finish with only the output of 'cos health' and one line per source giving the number of new items. Never print message text, names of people or item titles." \
+  --permission-mode dontAsk --allowedTools "$TOOLS" < /dev/null
+CODE=$?
+echo "$(date '+%Y-%m-%d %H:%M') intake end (exit $CODE)"
+exit $CODE

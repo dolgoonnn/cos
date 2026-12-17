@@ -22,6 +22,8 @@ Every item is created with `cos add`, always with `--source` and `--ref <permali
 
 Use the ClickUp connector. Call `clickup_get_user` for the user's id and current time, then `clickup_filter_tasks` for open tasks assigned to the user, and for overdue open tasks the user created that are assigned to someone else.
 
+Only tasks that are waiting on the user count. Skip any task whose status means it is not: done or closed, in QA or review, rejected, or parked in a backlog.
+
 - Assigned to the user → `cos add "<task name>" --org dreamon --source clickup --ref <task url> --requester "<creator>" [--due <date>]`
 - Overdue and assigned to someone else → `cos add "<task name>" --org dreamon --source clickup --ref "<task url>#chase" --waiting-on "<assignee>" --decision delegate` (a chase proposal; it stays in the inbox until triage confirms it)
 
