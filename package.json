@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Chief-of-staff board tool: items, chasing, duties, intake state",
+  "license": "MIT",
   "bin": {
     "cos": "./bin/cos"
   },

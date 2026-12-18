@@ -61,6 +61,8 @@ export interface Config {
   discord_user_id: string | null;
   discord_guild_id: string | null;
   discord_channels: DiscordChannel[];
+  /** Name of the Apple Notes note read as the phone inbox. */
+  notes_inbox: string | null;
   scan_root: string;
   scan_author: string | null;
   scan_days: number;
@@ -74,6 +76,7 @@ export const DEFAULT_CONFIG: Config = {
   discord_user_id: null,
   discord_guild_id: null,
   discord_channels: [],
+  notes_inbox: null,
   scan_root: '~/projects',
   scan_author: null,
   scan_days: 30,
@@ -98,6 +101,7 @@ export function parseConfig(data: unknown): Config {
   const me = isRecord(data['me']) ? data['me'] : {};
   const discord = isRecord(data['discord']) ? data['discord'] : {};
   const scan = isRecord(data['scan']) ? data['scan'] : {};
+  const notes = isRecord(data['notes']) ? data['notes'] : {};
   const sources = isRecord(data['sources']) ? data['sources'] : {};
 
   const owners: Record<string, Org> = {};
@@ -127,6 +131,7 @@ export function parseConfig(data: unknown): Config {
     discord_user_id: text(me['discord_id']),
     discord_guild_id: text(discord['guild_id']),
     discord_channels: channels,
+    notes_inbox: text(notes['inbox']),
     scan_root: text(scan['root']) ?? DEFAULT_CONFIG.scan_root,
     scan_author: text(scan['author']),
     scan_days: typeof days === 'number' && days > 0 ? days : DEFAULT_CONFIG.scan_days,

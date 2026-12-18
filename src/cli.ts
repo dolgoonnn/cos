@@ -10,6 +10,7 @@ import { isISODate, localToday, type ISODate } from './dates.ts';
 import { fetchMessages, parseCursor, readToken } from './discord.ts';
 import { scanGit, summarizeScan } from './gitscan.ts';
 import { fetchCandidates } from './github.ts';
+import { readNote } from './notes.ts';
 import {
   CLASSES,
   CosError,
@@ -101,7 +102,7 @@ const HELP = `cos — chief-of-staff board
   cos cursor ok <source> [<cursor>] [--count <n>] | fail <source> "<reason>" | get <source>
   cos health
   cos gm [--json]
-  cos intake github [--dry-run] | discord
+  cos intake github [--dry-run] | discord | notes
   cos scan git [--json]
 
 Statuses: ${STATUSES.join(', ')}
@@ -158,6 +159,19 @@ function line(item: Item): string {
   const due = item.due === null ? '' : ` (due ${item.due})`;
   const who = item.requester === null ? '' : ` — ${item.requester}`;
   return `${item.id}  ${item.status.padEnd(7)}  ${item.org}/${item.kind}${urgent}  ${item.ask}${due}${who}`;
+}
+
+/** The fields worth seeing on one item, skipping the empty ones. */
+function details(item: Item): string[] {
+  const rows: Array<[string, string | null]> = [
+    ['source', item.source_ref === null ? item.source : `${item.source}  ${item.source_ref}`],
+    ['decision', item.decision],
+    ['waiting on', item.waiting_on === null ? null : `${item.waiting_on}, follow up ${item.follow_up ?? 'not set'}, chased ${item.chases}x`],
+    ['repo', item.repo === null ? null : [item.repo, item.worktree, item.version].filter((part) => part !== null).join('  ')],
+    ['pr', item.pr],
+    ['dropped', item.dropped_reason],
+  ];
+  return rows.flatMap(([label, value]) => (value === null ? [] : [`  ${label}: ${value}`]));
 }
 
 function print(flags: Flags, data: unknown, textOutput: string): void {
@@ -268,7 +282,7 @@ function cmdList(flags: Flags): void {
 function cmdShow(flags: Flags, args: string[]): void {
   const board = loadBoard(flags);
   const item = board.store.get(need(args[0], 'an item id'));
-  print(flags, item, `${line(item)}\n${item.body}`.trimEnd());
+  print(flags, item, [line(item), ...details(item), item.body].filter((row) => row !== '').join('\n'));
 }
 
 function cmdMove(flags: Flags, args: string[]): void {
@@ -552,7 +566,7 @@ function cmdGm(flags: Flags): void {
 
 async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
   const board = loadBoard(flags);
-  const source = need(args[0], 'github | discord');
+  const source = need(args[0], 'github | discord | notes');
   const now = new Date().toISOString();
   const cursors = loadCursors(board.paths.cursors);
 
@@ -591,6 +605,17 @@ async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'Discord read failed';
       saveCursors(board.paths.cursors, recordFailure(cursors, 'discord', now, reason));
+      throw new CosError('intake-failed', reason);
+    }
+    return;
+  }
+  if (source === 'notes') {
+    try {
+      // Lines go to stdout only. The caller creates the items and commits with `cos cursor ok notes --count <n>`.
+      process.stdout.write(`${JSON.stringify(readNote(board.config.notes_inbox, board.items), null, 2)}\n`);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Reading the note failed';
+      saveCursors(board.paths.cursors, recordFailure(cursors, 'notes', now, reason));
       throw new CosError('intake-failed', reason);
     }
     return;
