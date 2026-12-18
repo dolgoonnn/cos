@@ -1,6 +1,6 @@
 ---
 name: intake
-description: Read the sources (GitHub, ClickUp, Slack, Discord) since the last run and put every real ask into the chief-of-staff inbox, then print the source health line. Use for /intake, "check what came in", "run intake", and for the scheduled intake run.
+description: Read the sources (GitHub, ClickUp, Slack, Discord, the phone note) since the last run and put every real ask into the chief-of-staff inbox, then print the source health line. Use for /intake, "check what came in", "run intake", and for the scheduled intake run.
 allowed-tools: Bash(cos:*)
 ---
 
@@ -55,11 +55,19 @@ Then `cos cursor ok slack "<Unix timestamp of the newest message read>" --count 
 
 Then `cos cursor ok discord '<next_cursor>' --count <new items>`.
 
-## 5. Answers to things the user is waiting on
+## 5. Phone note
+
+Skip this section when `cos health` does not list `notes`. Otherwise run `cos intake notes`. It prints the lines of the user's inbox note that are not on the board yet, each with a `ref`. If it fails it records the failure itself; report it and move on.
+
+Every line is the user's own capture, so every line becomes an item: `cos add "<the line, tidied into one sentence>" --org <org> --source notes --ref <ref>`. Work out the org from the people and projects the line names (`cos people`); a line that names neither is `--org personal` with the closest `--stream`. A line that says someone asked for it gets `--requester "<name>"`. Never change the note itself.
+
+Then `cos cursor ok notes --count <new items>`.
+
+## 6. Answers to things the user is waiting on
 
 Run `cos list --status waiting --json`. For each item whose `source_ref` or `pr` points at something you read in this run (a thread with a new reply from that person, a merged PR, a closed task), add `cos note <id> "answer seen: <link>"`. Do not move it: triage confirms it.
 
-## 6. Report
+## 7. Report
 
 Run `cos health` and print its line first, then the count of new items per source. Nothing else.
 

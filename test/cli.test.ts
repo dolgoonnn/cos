@@ -36,7 +36,12 @@ test('capture, triage, work and finish an item', () => {
   assert.equal(run('move', created, 'ready', '--decision', 'do').code, 0);
   assert.equal(run('move', created, 'doing', '--repo', 'markets-app', '--worktree', 'app-wt-bonds').code, 0);
   assert.equal(run('move', created, 'review', '--pr', 'https://github.com/x/y/pull/1').code, 0);
-  assert.match(run('show', created).out, /review/);
+  const shown = run('show', created).out;
+  assert.match(shown, /review/);
+  assert.match(shown, /source: manual {2}https:\/\/slack\/1/);
+  assert.match(shown, /decision: do/);
+  assert.match(shown, /repo: markets-app {2}app-wt-bonds/);
+  assert.match(shown, /pr: https:\/\/github.com\/x\/y\/pull\/1/);
   assert.equal(run('move', created, 'done', '--note', 'merged').code, 0);
   assert.equal(run('list').out, 'Nothing');
   assert.match(run('list', '--status', 'done', '--org', 'cmm', '--kind', 'build').out, /Fix bond prices/);
@@ -133,4 +138,12 @@ test('log-after capture and notes', () => {
   assert.match(run('show', done).out, /done/);
   assert.equal(run('note', done, 'follow-up sent').code, 0);
   assert.match(run('show', done).out, /follow-up sent/);
+});
+
+test('intake from the phone note refuses without a configured note and records the failure', () => {
+  const { run } = workspace();
+  const result = run('intake', 'notes');
+  assert.equal(result.code, 1);
+  assert.match(result.err, /notes\.inbox/);
+  assert.equal(run('intake', 'nothing').code, 2);
 });

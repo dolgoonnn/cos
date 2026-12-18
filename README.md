@@ -58,6 +58,10 @@ github_owners:          # GitHub owner -> org on the board
 scan:
   root: ~/projects
   author: your-login
+notes:
+  inbox: Inbox          # optional: an Apple Notes note read as the phone inbox
+sources:
+  automatic: [github, clickup, slack, discord, notes]
 ```
 
 ```yaml
@@ -89,7 +93,7 @@ cos move <id> <status> [--waiting-on <person>] [--follow-up <date>] [--pr <url>]
 cos chase | chase add "<person>: <what>" --org <org> | chase mark <person>
 cos duties | age | gm
 cos block open <org> | close | status
-cos intake github | discord
+cos intake github | discord | notes
 cos scan git
 cos health
 ```
@@ -104,7 +108,7 @@ on the side.
 | Skill | What it does |
 |---|---|
 | `/capture` | Put one thing on the board from any session |
-| `/intake` | Read GitHub, ClickUp, Slack and Discord into the inbox |
+| `/intake` | Read GitHub, ClickUp, Slack, Discord and the phone note into the inbox |
 | `/triage` | Decide the inbox in one capped sitting |
 | `/gm` | Morning view: health, ready work, duties, who to chase |
 | `/chase` | Who owes you what, one drafted nudge per person |
@@ -130,6 +134,14 @@ Schedule it with launchd or cron; it only runs while the machine is on.
 
 If your connectors expose their tools under other names, list them in
 `COS_RUN_TOOLS`. The log goes wherever the scheduler sends standard output.
+
+## Capturing from a phone
+
+Type one ask per line into the Apple Notes note named in `notes.inbox`. Intake
+reads it on the Mac and turns each new line into an item. A line is taken once:
+it is matched by its text, so it can stay in the note, and clearing the note is
+up to you. The tool never edits the note. The first read asks macOS for
+permission to control Notes.
 
 ## Where data lives
 
