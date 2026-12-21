@@ -21,6 +21,7 @@ In this session you are the coordinator. You do not edit code. You pick work wit
 ## Work
 
 - Start one worker per `build` or `release` item with the Agent tool and `isolation: "worktree"`, in that item's repo. Never two workers on one working copy. Three workers at most.
+- Before starting a worker, check `sessions.yaml` in the board folder. If a live session already owns the item's task group, hand the item to that session (see the sessions skill) and do not start a new worker for it.
 - Each worker brief states: the item id and ask, the source link, the repo, what done means, that it must run the repo's tests and report the actual output, that it decides naming, formatting and equivalent approaches itself, and that it must stop and report back for anything about scope, schema, new dependencies or anything outward-facing.
 - Workers never commit with raw git. Committing and opening the PR go through `gmp` (load the gmp-workflow skill), and only after the user approves that specific change.
 - Collect worker questions and bring them to the user together, each with the worker's recommendation first. Pass the user's answer back in their own words.

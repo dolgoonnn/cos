@@ -108,6 +108,7 @@ on the side.
 | Skill | What it does |
 |---|---|
 | `/capture` | Put one thing on the board from any session |
+| `/sessions` | Keep a registry of long-lived Claude sessions and route questions and tasks to the one that owns the topic |
 | `/intake` | Read GitHub, ClickUp, Slack, Discord and the phone note into the inbox |
 | `/triage` | Decide the inbox in one capped sitting |
 | `/gm` | Morning view: health, ready work, duties, who to chase |

@@ -24,6 +24,8 @@ allowed-tools: Bash(cos:*)
 7. If `waiting-on` names someone not in the list, add them with `cos people add` and retry. If the name is a GitHub login of a known person, tell the user to add it as an alias.
 8. End with one line: how many decided, how many rolled over.
 
+9. When the user says an item may already be done, check it the way the sessions skill describes: ask the owning session and verify what you can yourself.
+
 Drafts go in your reply for the user to copy. Store only a one-line note on the item: `cos note <id> "reply drafted"`.
 
 ## Rules that always apply
