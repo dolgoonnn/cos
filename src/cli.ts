@@ -6,11 +6,12 @@ import { stringify } from 'yaml';
 import { expireStale, isForced, triageBatch } from './ageing.ts';
 import { chaseList, markChased, markPersonChased, type PersonRow } from './chase.ts';
 import { parseConfig, readYaml, resolvePaths, expandHome, type Config, type Paths } from './config.ts';
-import { isISODate, localToday, type ISODate } from './dates.ts';
+import { addDays, isISODate, localToday, type ISODate } from './dates.ts';
 import { fetchMessages, parseCursor, readToken } from './discord.ts';
 import { scanGit, summarizeScan } from './gitscan.ts';
 import { fetchCandidates } from './github.ts';
 import { readNote } from './notes.ts';
+import { fetchMergedPrs, planShipped, releaseLabel, releasesToMark } from './shipped.ts';
 import {
   CLASSES,
   CosError,
@@ -75,6 +76,7 @@ const OPTIONS = {
   triage: { type: 'boolean' },
   done: { type: 'boolean' },
   'dry-run': { type: 'boolean' },
+  since: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 } as const;
 
@@ -102,7 +104,7 @@ const HELP = `cos — chief-of-staff board
   cos cursor ok <source> [<cursor>] [--count <n>] | fail <source> "<reason>" | get <source>
   cos health
   cos gm [--json]
-  cos intake github [--dry-run] | discord | notes
+  cos intake github [--dry-run] | discord | notes | shipped [--since <date>] [--dry-run]
   cos scan git [--json]
 
 Statuses: ${STATUSES.join(', ')}
@@ -566,7 +568,7 @@ function cmdGm(flags: Flags): void {
 
 async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
   const board = loadBoard(flags);
-  const source = need(args[0], 'github | discord | notes');
+  const source = need(args[0], 'github | discord | notes | shipped');
   const now = new Date().toISOString();
   const cursors = loadCursors(board.paths.cursors);
 
@@ -609,6 +611,42 @@ async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
     }
     return;
   }
+  if (source === 'shipped') {
+    // Overlap one day with the last run; items are matched by pull request, so reading twice adds nothing.
+    const last = cursors['shipped']?.cursor ?? null;
+    const since = dateFlag(flags.since, 'since') ?? (last !== null && isISODate(last) ? addDays(last, -1) : addDays(board.today, -7));
+    let plan: ReturnType<typeof planShipped>;
+    try {
+      plan = planShipped(board.config, fetchMergedPrs(since), board.items);
+    } catch (error) {
+      const reason = error instanceof Error ? (error.message.split('\n')[0] ?? 'gh failed') : 'gh failed';
+      if (flags['dry-run'] !== true) saveCursors(board.paths.cursors, recordFailure(cursors, 'shipped', now, reason));
+      throw new CosError('intake-failed', `Shipped-work log failed: ${reason}`);
+    }
+    if (flags['dry-run'] === true) {
+      const rows = plan.create.map((entry) => `${entry.merged}  ${entry.input.org}  ${entry.input.ask}`);
+      print(flags, plan, rows.join('\n') || 'Nothing new');
+      return;
+    }
+    const created = plan.create.map((entry) => {
+      const item = board.store.create(board.today, (id) => admitItem(buildItem(id, entry.input, entry.merged), board.context));
+      board.items.push(item);
+      return item;
+    });
+    const marked = releasesToMark(board.items, plan.releases).map(({ item, released }) => {
+      const next: Item = { ...item, version: releaseLabel(released) };
+      board.store.save(next);
+      return next;
+    });
+    saveCursors(board.paths.cursors, recordSuccess(cursors, 'shipped', now, created.length, board.today));
+    const textOutput = [
+      `shipped ok (${created.length} logged since ${since}, ${marked.length} marked released, ${plan.known} already on the board)`,
+      ...(plan.unmapped.length > 0 ? [`Skipped repos with no org in config.yaml: ${plan.unmapped.join(', ')}`] : []),
+    ].join('\n');
+    print(flags, { created, marked, unmapped: plan.unmapped }, textOutput);
+    return;
+  }
+
   if (source === 'notes') {
     try {
       // Lines go to stdout only. The caller creates the items and commits with `cos cursor ok notes --count <n>`.

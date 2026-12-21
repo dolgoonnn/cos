@@ -34,6 +34,8 @@ TOOLS="$TOOLS${COS_RUN_TOOLS:+,$COS_RUN_TOOLS}"
 
 echo "$(date '+%Y-%m-%d %H:%M') intake start"
 cd "$STATE" || exit 1
+# Deterministic, no model needed: log merged pull requests as done items and mark the ones a release carried.
+cos intake shipped || true
 # dontAsk: anything outside the allowed list is refused instead of prompting, whatever the user's default mode is.
 claude -p "Read $SKILL and follow it exactly, as the scheduled intake run. Nobody is watching: never ask a question, and if a source cannot be read, record the failure with 'cos cursor fail' and go on. Run each cos command on its own, with no pipes or redirects, and never write message text to a file. Finish with only the output of 'cos health' and one line per source giving the number of new items. Never print message text, names of people or item titles." \
   --permission-mode dontAsk --allowedTools "$TOOLS" < /dev/null
