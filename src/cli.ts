@@ -1,6 +1,6 @@
 /** `cos` command line. Thin glue: every rule lives in the modules it calls. */
 
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { stringify } from 'yaml';
 import { expireStale, isForced, triageBatch } from './ageing.ts';
@@ -11,6 +11,8 @@ import { fetchMessages, parseCursor, readToken } from './discord.ts';
 import { scanGit, summarizeScan } from './gitscan.ts';
 import { fetchCandidates } from './github.ts';
 import { readNote } from './notes.ts';
+import { collectNow, renderNow } from './now.ts';
+import { parseSessions } from './sessions.ts';
 import { fetchMergedPrs, planShipped, releaseLabel, releasesToMark } from './shipped.ts';
 import {
   CLASSES,
@@ -69,6 +71,8 @@ const OPTIONS = {
   count: { type: 'string' },
   channel: { type: 'string' },
   handle: { type: 'string' },
+  role: { type: 'string' },
+  page: { type: 'string' },
   alias: { type: 'string', multiple: true },
   date: { type: 'string' },
   limit: { type: 'string' },
@@ -100,7 +104,9 @@ const HELP = `cos — chief-of-staff board
   cos duties [--date <date>]
   cos age
   cos block open <org> | close | status
-  cos people [list] | add "<name>" --org <org> [--channel <c>] [--handle <h>] [--alias <a>]...
+  cos people [list] | add "<name>" --org <org> [--channel <c>] [--handle <h>] [--alias <a>]... [--role <r>] [--page <vault path>]
+  cos people set "<name>" [--org <org>] [--channel <c>] [--handle <h>] [--role <r>] [--page <vault path>]
+  cos now [--dry-run]
   cos cursor ok <source> [<cursor>] [--count <n>] | fail <source> "<reason>" | get <source>
   cos health
   cos gm [--json]
@@ -458,8 +464,23 @@ function cmdPeople(flags: Flags, args: string[]): void {
       people,
       people.length === 0
         ? 'No people yet'
-        : people.map((person) => `${person.name}  ${person.org}  ${person.channel ?? '-'}  ${person.handle ?? ''}`).join('\n'),
+        : people.map((person) => `${person.name}  ${person.org}  ${person.channel ?? '-'}  ${person.handle ?? ''}${person.role === null ? '' : `  ${person.role}`}`.trimEnd()).join('\n'),
     );
+    return;
+  }
+  if (args[0] === 'set') {
+    const current = findPerson(people, need(args[1], 'a name'));
+    if (current === null) throw new CosError('unknown-person', `"${args[1]}" is not in the people list`);
+    const next: Person = {
+      ...current,
+      org: enumFlag(flags.org, 'org', ORGS) ?? current.org,
+      channel: flags.channel ?? current.channel,
+      handle: flags.handle ?? current.handle,
+      role: flags.role ?? current.role,
+      note: flags.page ?? current.note,
+    };
+    writeFileSync(paths.people, stringify(toPeopleData(people.map((person) => (person === current ? next : person)))));
+    print(flags, next, `${next.name} updated`);
     return;
   }
   if (args[0] !== 'add') throw new CosError('usage', `Unknown people action "${args[0]}"`);
@@ -473,6 +494,8 @@ function cmdPeople(flags: Flags, args: string[]): void {
     channel: flags.channel ?? null,
     handle: flags.handle ?? null,
     aliases: flags.alias ?? [],
+    role: flags.role ?? null,
+    note: flags.page ?? null,
   };
   writeFileSync(paths.people, stringify(toPeopleData([...people, person])));
   print(flags, person, `${person.name} added`);
@@ -661,6 +684,26 @@ async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
   throw new CosError('usage', `Unknown intake source "${source}"`);
 }
 
+function cmdNow(flags: Flags): void {
+  const board = loadBoard(flags);
+  const sessions = existsSync(board.paths.sessions) ? parseSessions(readYaml(board.paths.sessions)) : [];
+  const now = collectNow({
+    items: board.items,
+    people: board.people,
+    sessions,
+    today: board.today,
+    health: health(board).line,
+    generated: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+  });
+  const page = renderNow(now);
+  if (flags['dry-run'] === true) {
+    print(flags, now, page);
+    return;
+  }
+  writeFileSync(board.paths.now, page);
+  print(flags, now, `now page written (${now.orgs.reduce((sum, org) => sum + org.doing.length + org.ready.length + org.review.length, 0)} open items, ${now.waiting_on_you.length} waiting on you)`);
+}
+
 function cmdScan(flags: Flags, args: string[]): void {
   if (need(args[0], 'git') !== 'git') throw new CosError('usage', `Unknown scan "${args[0]}"`);
   const board = loadBoard(flags);
@@ -718,6 +761,8 @@ async function main(argv: string[]): Promise<void> {
       return cmdGm(flags);
     case 'intake':
       return cmdIntake(flags, args);
+    case 'now':
+      return cmdNow(flags);
     case 'scan':
       return cmdScan(flags, args);
     default:

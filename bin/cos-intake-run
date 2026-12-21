@@ -40,5 +40,7 @@ cos intake shipped || true
 claude -p "Read $SKILL and follow it exactly, as the scheduled intake run. Nobody is watching: never ask a question, and if a source cannot be read, record the failure with 'cos cursor fail' and go on. Run each cos command on its own, with no pipes or redirects, and never write message text to a file. Finish with only the output of 'cos health' and one line per source giving the number of new items. Never print message text, names of people or item titles." \
   --permission-mode dontAsk --allowedTools "$TOOLS" < /dev/null
 CODE=$?
+# Rewrite the current-state page from the board, whatever the intake did.
+cos now || true
 echo "$(date '+%Y-%m-%d %H:%M') intake end (exit $CODE)"
 exit $CODE

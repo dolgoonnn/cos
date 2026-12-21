@@ -8,10 +8,18 @@ export interface Person {
   channel: string | null;
   handle: string | null;
   aliases: string[];
+  /** What the person does, in a few words. */
+  role: string | null;
+  /** Path of their note in the vault, relative to the vault root. */
+  note: string | null;
 }
 
 function normalize(name: string): string {
   return name.trim().toLowerCase();
+}
+
+function text(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
 
 export function parsePeople(data: unknown): Person[] {
@@ -31,11 +39,13 @@ export function parsePeople(data: unknown): Person[] {
     return {
       name: name.trim(),
       org,
-      channel: typeof entry['channel'] === 'string' && entry['channel'] !== '' ? entry['channel'] : null,
-      handle: typeof entry['handle'] === 'string' && entry['handle'] !== '' ? entry['handle'] : null,
+      channel: text(entry['channel']),
+      handle: text(entry['handle']),
       aliases: Array.isArray(aliases)
         ? aliases.filter((alias: unknown): alias is string => typeof alias === 'string')
         : [],
+      role: text(entry['role']),
+      note: text(entry['note']),
     };
   });
 }
@@ -56,6 +66,8 @@ export function toPeopleData(people: readonly Person[]): Record<string, string |
     const entry: Record<string, string | string[]> = { name: person.name, org: person.org };
     if (person.channel !== null) entry['channel'] = person.channel;
     if (person.handle !== null) entry['handle'] = person.handle;
+    if (person.role !== null) entry['role'] = person.role;
+    if (person.note !== null) entry['note'] = person.note;
     if (person.aliases.length > 0) entry['aliases'] = person.aliases;
     return entry;
   });
