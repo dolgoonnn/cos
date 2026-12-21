@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -157,4 +157,20 @@ test('the shipped-work log records a failure when gh cannot be run', () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Shipped-work log failed/);
   assert.match(run('cursor', 'get', 'shipped').out, /^$/);
+});
+
+test('people can be updated and the now page is written to the board folder', () => {
+  const { run, home } = workspace();
+  assert.equal(run('people', 'set', 'Sam', '--role', 'Backend engineer', '--page', 'areas/team/sam.md').code, 0);
+  assert.match(run('people').out, /Sam  dreamon  -\s+Backend engineer/);
+  assert.match(run('people', 'set', 'Nobody', '--role', 'x').err, /not in the people list/);
+  assert.equal(run('people', 'add', 'Kim', '--org', 'cmm', '--role', 'Sales').code, 0);
+  writeFileSync(join(home, 'sessions.yaml'), '- name: CRM lists\n  org: cmm\n  owns: CRM lists\n  waiting_on_user:\n    - keep the card or not\n');
+  run('add', 'Fix bond prices', '--org', 'cmm', '--status', 'ready');
+  assert.match(run('now', '--dry-run').out, /- Fix bond prices/);
+  assert.equal(existsSync(join(home, 'now.md')), false);
+  assert.match(run('now').out, /now page written \(1 open items, 1 waiting on you\)/);
+  const page = readFileSync(join(home, 'now.md'), 'utf8');
+  assert.match(page, /\[\[areas\/team\/sam\\\|Sam\]\]/);
+  assert.match(page, /keep the card or not/);
 });

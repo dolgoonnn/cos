@@ -42,3 +42,5 @@ When the user asks whether something is done, or to check something:
 - Never send a message on any channel. Draft it, show it, and let the user send it. Messages to the user's own Claude sessions are not channel messages.
 - Item files and the registry hold one-line summaries, never chat text or secrets.
 - The board folder is the path in `~/.config/cos/home` (or `$COS_HOME`). The tool is `cos` (`cos --help`).
+
+After any change to the registry, run `cos now`: the page it writes is what other sessions read for current state.

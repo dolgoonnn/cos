@@ -5,8 +5,8 @@ import type { BoardContext } from '../src/rules.ts';
 export const TODAY = '2026-12-16'; // a Wednesday
 
 export const PEOPLE: Person[] = [
-  { name: 'Sam', org: 'dreamon', channel: 'discord', handle: null, aliases: ['sam-gh'] },
-  { name: 'Alex', org: 'cmm', channel: 'slack', handle: null, aliases: [] },
+  { name: 'Sam', org: 'dreamon', channel: 'discord', handle: null, aliases: ['sam-gh'], role: 'Backend engineer', note: 'areas/team/sam.md' },
+  { name: 'Alex', org: 'cmm', channel: 'slack', handle: null, aliases: [], role: null, note: null },
 ];
 
 let counter = 0;

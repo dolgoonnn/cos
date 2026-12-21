@@ -13,6 +13,9 @@ export interface Paths {
   config: string;
   people: string;
   recurring: string;
+  sessions: string;
+  /** The generated current-state page. */
+  now: string;
   /** Machine-local state, kept out of the vault. */
   state: string;
   cursors: string;
@@ -43,6 +46,8 @@ export function resolvePaths(env: NodeJS.ProcessEnv, pointer: string = HOME_POIN
     config: join(home, 'config.yaml'),
     people: join(home, 'people.yaml'),
     recurring: join(home, 'recurring.yaml'),
+    sessions: join(home, 'sessions.yaml'),
+    now: join(home, 'now.md'),
     state,
     cursors: join(state, 'cursors.json'),
     block: join(state, 'block.json'),

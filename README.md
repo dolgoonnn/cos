@@ -145,6 +145,16 @@ the changes it names (`#123`) get `released <date>` in their `version` field,
 so the board shows what is merged and what has actually reached users. Reading
 twice adds nothing. The scheduled run does this on every pass.
 
+## The now page
+
+`cos now` writes `now.md` in the board folder: open work per org, who you are
+waiting on, what sessions are waiting on you, what shipped in the last seven
+days, the session registry and the people list. It is plain code with no model,
+and the scheduled run rewrites it on every pass. Point your assistant's context
+file at it so every new session starts from this week. People can carry a
+`role` and a `note` (the path of their page in the vault), set with
+`cos people set "<name>" --role "<role>" --page <path>`.
+
 ## Capturing from a phone
 
 Type one ask per line into the Apple Notes note named in `notes.inbox`. Intake

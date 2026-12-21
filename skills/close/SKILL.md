@@ -15,7 +15,7 @@ allowed-tools: Bash(cos:*) Bash(git log:*) Bash(git worktree list:*)
 7. **Merged worktrees.** Give the count per repo and the exact `git worktree remove` commands for the ones that are merged and clean. Do not run them. The user runs them or says "remove them" for a named repo.
 8. **Waiting.** `cos chase`: who has items due for a chase tomorrow.
 9. On Fridays add one line per repo: how many open PRs by other people are older than two weeks.
-10. If a `this-week.md` exists two folders above the board folder, rewrite only its "## Work" section from the board: per org, what was finished this week and what is ready next. Leave every other section of that file untouched.
+10. Run `cos now` so the current-state page matches what you just reported. Never edit `this-week.md` or other notes the user wrote.
 
 End with three lines: done today, carried to tomorrow, waiting on others.
 
