@@ -147,3 +147,14 @@ test('intake from the phone note refuses without a configured note and records t
   assert.match(result.err, /notes\.inbox/);
   assert.equal(run('intake', 'nothing').code, 2);
 });
+
+test('the shipped-work log records a failure when gh cannot be run', () => {
+  const { run, env } = workspace();
+  const result = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', CLI, 'intake', 'shipped', '--since', '2026-12-01'], {
+    env: { ...env, PATH: '/nonexistent' },
+    encoding: 'utf8',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Shipped-work log failed/);
+  assert.match(run('cursor', 'get', 'shipped').out, /^$/);
+});

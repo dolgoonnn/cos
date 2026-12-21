@@ -93,7 +93,7 @@ cos move <id> <status> [--waiting-on <person>] [--follow-up <date>] [--pr <url>]
 cos chase | chase add "<person>: <what>" --org <org> | chase mark <person>
 cos duties | age | gm
 cos block open <org> | close | status
-cos intake github | discord | notes
+cos intake github | discord | notes | shipped
 cos scan git
 cos health
 ```
@@ -135,6 +135,15 @@ Schedule it with launchd or cron; it only runs while the machine is on.
 
 If your connectors expose their tools under other names, list them in
 `COS_RUN_TOOLS`. The log goes wherever the scheduler sends standard output.
+
+## Recording results, not only asks
+
+`cos intake shipped` reads your merged pull requests and adds one done item per
+change, dated on the day it merged and marked as your own work. A pull request
+whose title starts with `release`, `rel` or `promote` is treated as a release:
+the changes it names (`#123`) get `released <date>` in their `version` field,
+so the board shows what is merged and what has actually reached users. Reading
+twice adds nothing. The scheduled run does this on every pass.
 
 ## Capturing from a phone
 
