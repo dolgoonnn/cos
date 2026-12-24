@@ -11,6 +11,7 @@ import { fetchMessages, parseCursor, readToken } from './discord.ts';
 import { scanGit, summarizeScan } from './gitscan.ts';
 import { fetchCandidates } from './github.ts';
 import { readNote } from './notes.ts';
+import { QuestionStore, closeQuestion, findOpenDuplicate, isForcedQuestion, queue, type Question } from './decisions.ts';
 import { collectNow, renderNow } from './now.ts';
 import { parseSessions } from './sessions.ts';
 import { fetchMergedPrs, planShipped, releaseLabel, releasesToMark } from './shipped.ts';
@@ -72,6 +73,11 @@ const OPTIONS = {
   channel: { type: 'string' },
   handle: { type: 'string' },
   role: { type: 'string' },
+  recommend: { type: 'string' },
+  option: { type: 'string', multiple: true },
+  session: { type: 'string' },
+  item: { type: 'string' },
+  all: { type: 'boolean' },
   page: { type: 'string' },
   alias: { type: 'string', multiple: true },
   date: { type: 'string' },
@@ -107,6 +113,9 @@ const HELP = `cos — chief-of-staff board
   cos people [list] | add "<name>" --org <org> [--channel <c>] [--handle <h>] [--alias <a>]... [--role <r>] [--page <vault path>]
   cos people set "<name>" [--org <org>] [--channel <c>] [--handle <h>] [--role <r>] [--page <vault path>]
   cos now [--dry-run]
+  cos decide [list] [--org <org>] [--all] [--json]
+  cos decide add "<question>" --org <org> --recommend "<text>" [--option <o>]... [--session <name>] [--item <id>]
+  cos decide answer <id> "<answer>" | drop <id> "<reason>"
   cos cursor ok <source> [<cursor>] [--count <n>] | fail <source> "<reason>" | get <source>
   cos health
   cos gm [--json]
@@ -684,6 +693,72 @@ async function cmdIntake(flags: Flags, args: string[]): Promise<void> {
   throw new CosError('usage', `Unknown intake source "${source}"`);
 }
 
+function loadQuestions(paths: Paths): { store: QuestionStore; questions: Question[] } {
+  const store = new QuestionStore(paths.decisions);
+  const { questions, problems } = store.load();
+  for (const problem of problems) process.stderr.write(`warning: skipped decisions/${problem.file}: ${problem.message}\n`);
+  return { store, questions };
+}
+
+function questionLines(entry: Question, index: number, today: ISODate): string {
+  const from = [
+    ...(entry.session === null ? [] : [`session "${entry.session}"`]),
+    ...(entry.item === null ? [] : [entry.item]),
+    `asked ${entry.asked}`,
+    entry.id,
+  ].join(' · ');
+  return [
+    `${index + 1}. [${entry.org}]${isForcedQuestion(entry, today) ? ' OVERDUE' : ''} ${entry.question}`,
+    `   Recommended: ${entry.recommendation}`,
+    ...(entry.options.length === 0 ? [] : [`   Options: ${entry.options.join(' / ')}`]),
+    ...(entry.answer === null ? [] : [`   ${entry.status === 'dropped' ? 'Dropped' : 'Answer'}: ${entry.answer}`]),
+    `   ${from}`,
+  ].join('\n');
+}
+
+function cmdDecide(flags: Flags, args: string[]): void {
+  const board = loadBoard(flags);
+  const { store, questions } = loadQuestions(board.paths);
+  const action = args[0] ?? 'list';
+  if (action === 'list') {
+    const org = enumFlag(flags.org, 'org', ORGS);
+    const shown = (flags.all === true ? questions : queue(questions, board.today)).filter((entry) => org === undefined || entry.org === org);
+    const data = shown.map((entry) => ({ ...entry, forced: isForcedQuestion(entry, board.today) }));
+    print(flags, data, shown.length === 0 ? 'Nothing is waiting on a decision' : shown.map((entry, index) => questionLines(entry, index, board.today)).join('\n'));
+    return;
+  }
+  if (action === 'add') {
+    const question = need(args[1], 'a question');
+    const org = enumFlag(need(flags.org, '--org'), 'org', ORGS);
+    if (org === undefined) throw new CosError('usage', 'Missing --org');
+    const recommendation = need(flags.recommend, '--recommend: every question needs a recommendation');
+    const session = flags.session ?? null;
+    const item = flags.item ?? null;
+    if (item !== null && !board.items.some((entry) => entry.id === item)) throw new CosError('not-found', `No item ${item}`);
+    const existing = findOpenDuplicate(questions, question, session);
+    if (existing !== null) {
+      print(flags, { ...existing, duplicate: true }, `${existing.id} already asks this`);
+      return;
+    }
+    const created = store.create(board.today, { org, question, recommendation, options: flags.option ?? [], session, item });
+    print(flags, created, `${created.id} added`);
+    return;
+  }
+  if (action === 'answer' || action === 'drop') {
+    const id = need(args[1], 'a decision id');
+    const current = questions.find((entry) => entry.id === id);
+    if (current === undefined) throw new CosError('not-found', `No decision ${id}`);
+    const closed = closeQuestion(current, action === 'answer' ? 'answered' : 'dropped', need(args[2], action === 'answer' ? 'an answer' : 'a reason'), board.today);
+    store.save(closed);
+    // The item keeps the outcome, so the decision survives the session that asked.
+    const item = closed.item === null ? undefined : board.items.find((entry) => entry.id === closed.item);
+    if (item !== undefined && closed.status === 'answered') board.store.save(appendNote(item, `decided: ${closed.question} -> ${closed.answer ?? ''}`, board.today));
+    print(flags, closed, `${closed.id} ${closed.status}`);
+    return;
+  }
+  throw new CosError('usage', `Unknown decide action "${action}"`);
+}
+
 function cmdNow(flags: Flags): void {
   const board = loadBoard(flags);
   const sessions = existsSync(board.paths.sessions) ? parseSessions(readYaml(board.paths.sessions)) : [];
@@ -691,6 +766,7 @@ function cmdNow(flags: Flags): void {
     items: board.items,
     people: board.people,
     sessions,
+    questions: loadQuestions(board.paths).questions,
     today: board.today,
     health: health(board).line,
     generated: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
@@ -701,7 +777,7 @@ function cmdNow(flags: Flags): void {
     return;
   }
   writeFileSync(board.paths.now, page);
-  print(flags, now, `now page written (${now.orgs.reduce((sum, org) => sum + org.doing.length + org.ready.length + org.review.length, 0)} open items, ${now.waiting_on_you.length} waiting on you)`);
+  print(flags, now, `now page written (${now.orgs.reduce((sum, org) => sum + org.doing.length + org.ready.length + org.review.length, 0)} open items, ${now.decisions.length + now.waiting_on_you.length} waiting on you)`);
 }
 
 function cmdScan(flags: Flags, args: string[]): void {
@@ -761,6 +837,8 @@ async function main(argv: string[]): Promise<void> {
       return cmdGm(flags);
     case 'intake':
       return cmdIntake(flags, args);
+    case 'decide':
+      return cmdDecide(flags, args);
     case 'now':
       return cmdNow(flags);
     case 'scan':

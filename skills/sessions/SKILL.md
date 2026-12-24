@@ -32,7 +32,8 @@ When the user asks whether something is done, or to check something:
 ## Handing over a task or an answer
 
 - A board item that belongs to a session's task group goes to that session, not to a new one. Send: the item id, the ask in one sentence, the source link, what done means, and that anything about scope, schema, new dependencies or anything outward-facing comes back to the user first.
-- When the user answers something a session is waiting on, pass the answer on in the user's own words and remove it from `waiting_on_user`.
+- A session that needs the user sends its question here with a recommendation and options; add it with `cos decide add` (see the decide skill) instead of keeping it in `waiting_on_user`.
+- When the user answers, record it with `cos decide answer` and pass the answer on in the user's own words.
 - Build work starts only after the user says so for that task. A status question never needs permission.
 - Never ask a session to do something that was refused or blocked here.
 - Leave a busy session alone unless the user names it.

@@ -174,3 +174,28 @@ test('people can be updated and the now page is written to the board folder', ()
   assert.match(page, /\[\[areas\/team\/sam\\\|Sam\]\]/);
   assert.match(page, /keep the card or not/);
 });
+
+test('decisions are asked once, listed with a recommendation, and answered onto their item', () => {
+  const { run, json, home } = workspace();
+  const item = id(json('add', 'Receipt email layout', '--org', 'cmm'));
+  assert.match(run('decide').out, /Nothing is waiting/);
+  assert.match(run('decide', 'add', 'Rename the paywall too?', '--org', 'cmm').err, /recommendation/);
+  assert.match(run('decide', 'add', 'Rename the paywall too?', '--org', 'cmm', '--recommend', 'No', '--item', 'cos-nope').err, /No item/);
+  const added = run('decide', 'add', 'Rename the paywall too?', '--org', 'cmm', '--recommend', 'No, ask Kim', '--option', 'Yes', '--option', 'No', '--session', 'Payments', '--item', item);
+  assert.match(added.out, /dec-2026-12-16-001 added/);
+  assert.match(run('decide', 'add', 'rename the paywall too', '--org', 'cmm', '--recommend', 'x', '--session', 'Payments').out, /already asks this/);
+  run('decide', 'add', 'Publish the release?', '--org', 'dreamon', '--recommend', 'Yes');
+  const list = run('decide').out;
+  assert.match(list, /1\. \[cmm\] Rename the paywall too\?\n   Recommended: No, ask Kim\n   Options: Yes \/ No\n   session "Payments" · cos-/);
+  assert.match(list, /2\. \[dreamon\] Publish the release\?/);
+  assert.doesNotMatch(run('decide', '--org', 'dreamon').out, /paywall/);
+  assert.match(run('now', '--dry-run').out, /Rename the paywall too\? Recommended: No, ask Kim/);
+  assert.match(run('decide', 'answer', 'dec-2026-12-16-001', 'No').out, /answered/);
+  assert.match(readFileSync(join(home, 'items', `${item}.md`), 'utf8'), /decided: Rename the paywall too\? -> No/);
+  assert.match(run('decide', 'answer', 'dec-2026-12-16-001', 'Yes').err, /already answered/);
+  assert.match(run('decide', 'drop', 'dec-2026-12-16-002', 'not needed').out, /dropped/);
+  assert.match(run('decide').out, /Nothing is waiting/);
+  assert.match(run('decide', '--all').out, /Dropped: not needed/);
+  assert.match(run('decide', 'answer', 'dec-nope', 'x').err, /No decision/);
+  assert.match(run('decide', 'frob').err, /Unknown decide action/);
+});

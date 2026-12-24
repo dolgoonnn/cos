@@ -3,6 +3,7 @@
 import { chaseList } from './chase.ts';
 import { addDays, type ISODate } from './dates.ts';
 import { ORGS, type Item, type Org } from './model.ts';
+import { isForcedQuestion, queue, type Question } from './decisions.ts';
 import type { Person } from './people.ts';
 import type { Session } from './sessions.ts';
 
@@ -44,6 +45,9 @@ export interface NowData {
   health: string;
   orgs: NowOrg[];
   waiting_on_others: NowWaiting[];
+  /** Open decisions, in the order they should be answered. */
+  decisions: Array<{ id: string; org: Org; question: string; recommendation: string; session: string | null; forced: boolean }>;
+  /** Questions still held in the session registry and not yet in the queue. */
   waiting_on_you: Array<{ session: string; org: Org; question: string }>;
   sessions: Session[];
   people: Person[];
@@ -53,6 +57,7 @@ export interface NowInput {
   items: readonly Item[];
   people: readonly Person[];
   sessions: readonly Session[];
+  questions: readonly Question[];
   today: ISODate;
   health: string;
   generated: string;
@@ -109,6 +114,14 @@ export function collectNow(input: NowInput): NowData {
     health: input.health,
     orgs,
     waiting_on_others: waiting,
+    decisions: queue(input.questions, input.today).map((entry) => ({
+      id: entry.id,
+      org: entry.org,
+      question: entry.question,
+      recommendation: entry.recommendation,
+      session: entry.session,
+      forced: isForcedQuestion(entry, input.today),
+    })),
     waiting_on_you: live.flatMap((session) =>
       session.waiting_on_user.map((question) => ({ session: session.name, org: session.org, question })),
     ),
@@ -171,9 +184,13 @@ export function renderNow(now: NowData): string {
     out.push('');
   }
   out.push('## Waiting on you', '');
-  if (now.waiting_on_you.length === 0) out.push('Nothing recorded.', '');
+  if (now.decisions.length === 0 && now.waiting_on_you.length === 0) out.push('Nothing recorded.', '');
   else {
-    for (const entry of now.waiting_on_you) out.push(`- ${entry.org} · ${clean(entry.question)} (session "${clean(entry.session)}")`);
+    for (const entry of now.decisions) {
+      const from = entry.session === null ? '' : ` · session "${clean(entry.session)}"`;
+      out.push(`- ${entry.forced ? 'OVERDUE · ' : ''}${entry.org} · ${clean(entry.question)} Recommended: ${clean(entry.recommendation)}${from} (\`${entry.id}\`)`);
+    }
+    for (const entry of now.waiting_on_you) out.push(`- ${entry.org} · ${clean(entry.question)} (session "${clean(entry.session)}", no recommendation yet)`);
     out.push('');
   }
   out.push('## Sessions', '');
