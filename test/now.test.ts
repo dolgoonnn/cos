@@ -3,7 +3,13 @@ import { test } from 'node:test';
 import { READY_LIMIT, collectNow, renderNow } from '../src/now.ts';
 import { parsePeople, toPeopleData } from '../src/people.ts';
 import { parseSessions } from '../src/sessions.ts';
+import { buildQuestion } from '../src/decisions.ts';
 import { PEOPLE, TODAY, code, make } from './helpers.ts';
+
+const QUESTIONS = [
+  buildQuestion('dec-2026-12-16-001', { org: 'dreamon', question: 'Publish 0.67.0?', recommendation: 'Yes, after the act is signed', session: 'Release' }, TODAY),
+  buildQuestion('dec-2026-12-01-001', { org: 'cmm', question: 'Rename the plan everywhere?', recommendation: 'Ask Kim first' }, '2026-12-01'),
+];
 
 const SESSIONS = parseSessions([
   { name: 'CRM lists', org: 'cmm', owns: 'CRM lists | filters', open: ['PR 12 open', '', 3], waiting_on_user: ['keep the card or not'] },
@@ -11,7 +17,7 @@ const SESSIONS = parseSessions([
 ]);
 
 function input(items: ReturnType<typeof make>[]) {
-  return { items, people: PEOPLE, sessions: SESSIONS, today: TODAY, health: 'github ok (0 new)', generated: '2026-12-16 01:30 UTC' };
+  return { items, people: PEOPLE, sessions: SESSIONS, questions: QUESTIONS, today: TODAY, health: 'github ok (0 new)', generated: '2026-12-16 01:30 UTC' };
 }
 
 test('sessions are parsed, and bad entries are refused', () => {
@@ -60,7 +66,8 @@ test('the now page groups open work per org and counts what shipped', () => {
   assert.match(page, /- Under review · \[PR\]\(https:\/\/github.com\/o\/r\/pull\/5\)/);
   assert.match(page, /Inbox: 1 to triage\. Shipped in the last 7 days: 2 merged, 1 of them released\./);
   assert.match(page, /- Sam: Staging database · 6 days · chased 1x · follow-up due/);
-  assert.match(page, /- cmm · keep the card or not \(session "CRM lists"\)/);
+  assert.match(page, /- OVERDUE · cmm · Rename the plan everywhere\? Recommended: Ask Kim first \(`dec-2026-12-01-001`\)\n- dreamon · Publish 0\.67\.0\? Recommended: Yes, after the act is signed · session "Release" \(`dec-2026-12-16-001`\)/);
+  assert.match(page, /- cmm · keep the card or not \(session "CRM lists", no recommendation yet\)/);
   assert.match(page, /\| CRM lists \| cmm \| CRM lists \/ filters \| PR 12 open \|/);
   assert.match(page, /\| \[\[areas\/team\/sam\\\|Sam\]\] \| dreamon \| Backend engineer \| discord \|/);
   assert.match(page, /\| Alex \| cmm \|  \| slack \|/);
@@ -68,7 +75,7 @@ test('the now page groups open work per org and counts what shipped', () => {
 });
 
 test('an empty board still renders, and long ready lists are cut', () => {
-  const empty = renderNow(collectNow({ items: [], people: [], sessions: [], today: TODAY, health: '', generated: 'g' }));
+  const empty = renderNow(collectNow({ items: [], people: [], sessions: [], questions: [], today: TODAY, health: '', generated: 'g' }));
   assert.match(empty, /Nobody\./);
   assert.match(empty, /Nothing recorded\./);
   assert.match(empty, /No sessions recorded\./);

@@ -108,6 +108,7 @@ on the side.
 | Skill | What it does |
 |---|---|
 | `/capture` | Put one thing on the board from any session |
+| `/decide` | One list of everything waiting on you, answered in one message |
 | `/sessions` | Keep a registry of long-lived Claude sessions and route questions and tasks to the one that owns the topic |
 | `/intake` | Read GitHub, ClickUp, Slack, Discord and the phone note into the inbox |
 | `/triage` | Decide the inbox in one capped sitting |
@@ -154,6 +155,15 @@ and the scheduled run rewrites it on every pass. Point your assistant's context
 file at it so every new session starts from this week. People can carry a
 `role` and a `note` (the path of their page in the vault), set with
 `cos people set "<name>" --role "<role>" --page <path>`.
+
+## The decisions queue
+
+Questions that wait on you live in `decisions/`, one small file each, and every
+one carries a recommendation. `cos decide` lists them (overdue first, then per
+org), `cos decide add` files one, and `cos decide answer <id> "<answer>"` closes
+it and writes the outcome onto the board item it belongs to. The `/decide` skill
+shows the list, takes all your answers in one message and passes each to the
+session that asked.
 
 ## Capturing from a phone
 

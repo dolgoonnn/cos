@@ -18,7 +18,8 @@ allowed-tools: Bash(cos:*)
    - **Expired:** the user's own items dropped from the inbox, with how to restore one.
 4. Finish with a recommendation in one sentence: which org block to open first and the three items to pick, based on due dates and what is already in progress.
 
-5. If `sessions.yaml` in the board folder is older than a day, run the sessions skill's refresh and add a **Sessions waiting on you** section: one line per session with something in `waiting_on_user`.
+5. If `sessions.yaml` in the board folder is older than a day, run the sessions skill's refresh and move every question a session holds into the queue with `cos decide add`.
+6. Add a **Waiting on you** line: the count from `cos decide list --json`, the overdue count, and an offer to run `/decide`. Do not list the questions here.
 
 Do not run intake here unless the user asks. Do not open a block.
 
